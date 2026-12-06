@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="ar-EG" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0d16">
+<title>بينج بونج بإيدك</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='10' fill='%2322d3ee'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#070a12; --bg2:#0e1424; --ink:#eef3ff; --dim:#93a0c0;
+    --accent:#22d3ee; --accent2:#a78bfa; --good:#34d399; --warn:#fbbf24; --bad:#f87171;
+    --card:rgba(255,255,255,.055); --line:rgba(255,255,255,.1);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; background:radial-gradient(120% 90% at 50% 0%,#152039 0%,var(--bg) 55%,#05070d 100%);
+    color:var(--ink); font-family:"Segoe UI",Tahoma,"Noto Kufi Arabic","Cairo",system-ui,sans-serif;
+    overflow:hidden; overscroll-behavior:none; user-select:none;
+  }
+  #app{position:fixed; inset:0; display:flex; flex-direction:column}
+  .screen{position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center;
+    padding:calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)); overflow:auto}
+  .screen.on{display:flex}
+  .wrap{width:100%; max-width:520px; margin:auto}
+
+  h1{font-size:clamp(26px,7vw,40px); line-height:1.15; margin:0 0 6px; letter-spacing:-.5px}
+  h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent}
+  .lead{color:var(--dim); font-size:15px; line-height:1.7; margin:0 0 18px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:14px; margin-bottom:12px}
+  .card h2{font-size:14px; margin:0 0 10px; color:var(--dim); font-weight:600}
+  .row{display:flex; gap:8px}
+  .row>*{flex:1}
+  button{font-family:inherit; font-size:16px; font-weight:600; color:var(--ink); background:var(--card);
+    border:1px solid var(--line); border-radius:14px; padding:14px 16px; cursor:pointer; transition:.15s transform,.15s background,.15s border-color}
+  button:active{transform:scale(.97)}
+  button.primary{background:linear-gradient(135deg,var(--accent),#0ea5e9); color:#04121a; border-color:transparent;
+    box-shadow:0 8px 26px -10px rgba(34,211,238,.85)}
+  button.primary.alt{background:linear-gradient(135deg,var(--accent2),#7c3aed); color:#fff; box-shadow:0 8px 26px -10px rgba(167,139,250,.8)}
+  button.ghost{background:transparent}
+  button.small{font-size:14px; padding:10px 12px; border-radius:11px}
+  button[aria-pressed="true"]{border-color:var(--accent); background:rgba(34,211,238,.14); color:#bff6ff}
+  .hint{color:var(--dim); font-size:13px; line-height:1.6; margin-top:10px}
+  .tip{display:flex; gap:10px; align-items:flex-start; font-size:13.5px; color:#c8d4f0; line-height:1.65;
+    background:rgba(251,191,36,.09); border:1px solid rgba(251,191,36,.28); border-radius:14px; padding:11px 12px}
+  .tip b{color:#fde68a}
+  .seg{display:flex; gap:8px}
+  .code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:clamp(30px,10vw,44px); font-weight:800;
+    letter-spacing:.18em; text-align:center; color:#a5f3fc; padding:8px 0 4px; direction:ltr}
+  input.code-in{width:100%; text-align:center; font-family:ui-monospace,Menlo,monospace; font-size:26px; letter-spacing:.22em;
+    padding:14px; border-radius:14px; border:1px solid var(--line); background:rgba(0,0,0,.35); color:var(--ink);
+    text-transform:uppercase; direction:ltr}
+  .status{font-size:14px; text-align:center; color:var(--dim); min-height:22px; margin-top:10px}
+  .status.ok{color:var(--good)} .status.bad{color:var(--bad)} .status.warn{color:var(--warn)}
+
+  /* game */
+  #s-game{padding:0; justify-content:flex-start}
+  #stage{position:relative; width:100%; height:100%; display:flex; flex-direction:column}
+  #hud{display:flex; align-items:center; justify-content:space-between; gap:8px;
+    padding:calc(8px + env(safe-area-inset-top)) 14px 6px; font-size:14px; z-index:3}
+  #hud .who{color:var(--dim)}
+  #score{font-size:26px; font-weight:800; letter-spacing:.04em; font-variant-numeric:tabular-nums}
+  #score .you{color:var(--accent)} #score .them{color:var(--accent2)}
+  #board{display:block; width:100%; flex:1; min-height:0; touch-action:none}
+  #camwrap{position:absolute; left:10px; bottom:10px; width:104px; height:78px; border-radius:12px; overflow:hidden;
+    border:1px solid rgba(255,255,255,.18); background:#000; z-index:3; opacity:.92}
+  #cam{width:100%; height:100%; object-fit:cover; transform:scaleX(-1)}
+  #camdot{position:absolute; width:9px; height:9px; border-radius:50%; background:var(--bad); box-shadow:0 0 10px currentColor;
+    transform:translate(-50%,-50%); left:50%; top:50%; transition:background .2s}
+  #chip{position:absolute; right:10px; bottom:10px; z-index:3; font-size:12px; padding:7px 11px; border-radius:999px;
+    background:rgba(8,12,22,.8); border:1px solid var(--line); color:var(--dim); backdrop-filter:blur(6px)}
+  #chip.ok{color:#a7f3d0; border-color:rgba(52,211,153,.4)}
+  #chip.warn{color:#fde68a; border-color:rgba(251,191,36,.4)}
+  #hud .hud-end{display:flex; align-items:center; gap:8px}
+  #pause{background:rgba(255,255,255,.07); border:1px solid var(--line); border-radius:10px;
+    padding:5px 9px; font-size:14px; line-height:1; color:var(--ink)}
+  .flash{position:absolute; inset:0; display:none; place-items:center; z-index:5; background:rgba(5,8,14,.72); backdrop-filter:blur(4px)}
+  .flash.on{display:grid}
+  .flash .box{text-align:center; padding:22px}
+  .flash h2{font-size:clamp(24px,7vw,34px); margin:0 0 8px}
+  .flash p{color:var(--dim); margin:0 0 16px; font-size:15px}
+  .big-emoji{font-size:54px; line-height:1; margin-bottom:8px}
+  .copybox{font-family:ui-monospace,Menlo,monospace; direction:ltr; text-align:center; font-size:14px; word-break:break-all;
+    background:rgba(0,0,0,.35); border:1px solid var(--line); border-radius:12px; padding:10px; margin-top:10px; color:#9fb0d4}
+  .toast{position:fixed; left:50%; bottom:22px; transform:translate(-50%,20px); opacity:0; transition:.25s;
+    background:rgba(10,16,28,.95); border:1px solid var(--line); color:var(--ink); padding:11px 16px; border-radius:12px;
+    font-size:14px; z-index:99; pointer-events:none}
+  .toast.on{opacity:1; transform:translate(-50%,0)}
+  .kbd{font-family:ui-monospace,Menlo,monospace; font-size:12px; background:rgba(255,255,255,.08); padding:1px 6px; border-radius:5px}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ HOME ============ -->
+  <section class="screen on" id="s-home">
+    <div class="wrap">
+      <h1>بينج بونج <span>بإيدك</span> 🏓</h1>
+      <p class="lead">حرّك إيدك قدام الكاميرا فوق وتحت، والمضرب يمشي معاك. أول واحد يوصل <b>٧</b> نقاط يكسب.</p>
+
+      <div class="card">
+        <h2>إزاي تلعب</h2>
+        <div class="tip">
+          <span>💡</span>
+          <div>اقعد قصاد <b>خلفية سادة</b> وإضاءة كويسة، وخلي إيدك واضحة للكاميرا على بعد نص متر تقريباً. لو الكاميرا مش متاحة، العب بسحب صباعك على الشاشة أو بالأسهم.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>صعوبة الكمبيوتر</h2>
+        <div class="seg" id="diff">
+          <button type="button" data-diff="easy">سهل</button>
+          <button type="button" data-diff="mid" aria-pressed="true">متوسط</button>
+          <button type="button" data-diff="hard">صعب</button>
+        </div>
+      </div>
+
+      <div class="row" style="margin-bottom:10px">
+        <button class="primary" type="button" id="btn-solo">العب لوحدك</button>
+      </div>
+      <div class="row">
+        <button class="primary alt" type="button" id="btn-online">العب مع صاحبك</button>
+      </div>
+      <p class="hint" style="text-align:center">كل واحد يفتح نفس اللينك على جهازه، ونتقابل بكود الغرفة.</p>
+    </div>
+  </section>
+
+  <!-- ============ ONLINE ============ -->
+  <section class="screen" id="s-online">
+    <div class="wrap">
+      <h1 style="font-size:clamp(22px,6vw,30px)">لعب مع صاحبك 🤝</h1>
+      <p class="lead">واحد فيكم يعمل غرفة ويبعت الكود، والتاني يكتبه ويدخل. كل واحد بيلعب بإيده قدام كاميرته.</p>
+
+      <div class="card">
+        <h2>عندك كود؟</h2>
+        <input class="code-in" id="join-code" maxlength="5" placeholder="ABCDE" inputmode="latin" autocomplete="off" spellcheck="false">
+        <div class="row" style="margin-top:10px">
+          <button class="primary" type="button" id="btn-join">ادخل الغرفة</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>أو اعمل غرفة جديدة</h2>
+        <div class="row">
+          <button class="primary alt" type="button" id="btn-host">اعمل غرفة</button>
+        </div>
+        <div id="host-box" style="display:none">
+          <div class="code" id="room-code">·····</div>
+          <div class="row">
+            <button class="small" type="button" id="btn-copy">انسخ الكود</button>
+            <button class="small ghost" type="button" id="btn-share">ابعته</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="status" id="online-status"></div>
+      <p class="hint" style="text-align:center">لو الاتصال مش بيتم، اتأكد إن الاتنين على نفس اللينك وعندهم نت كويس، وبعدين جرّبوا تاني.</p>
+      <div class="row" style="margin-top:6px">
+        <button class="ghost small" type="button" id="btn-back">رجوع</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section class="screen" id="s-game">
+    <div id="stage">
+      <div id="hud">
+        <div class="who" id="side-you">انت</div>
+        <div id="score"><span class="you">0</span> <span style="opacity:.4">:</span> <span class="them">0</span></div>
+        <div class="hud-end">
+          <div class="who" id="side-them">الكمبيوتر</div>
+          <button id="pause" type="button" aria-label="وقفة">⏸</button>
+        </div>
+      </div>
+      <canvas id="board"></canvas>
+      <div id="camwrap"><video id="cam" playsinline muted autoplay></video><div id="camdot"></div></div>
+      <div id="chip">بشوف إيدك…</div>
+      <div class="flash" id="flash"><div class="box">
+        <div class="big-emoji" id="flash-emoji">🏓</div>
+        <h2 id="flash-title">استعد</h2>
+        <p id="flash-sub">أول واحد يوصل ٧</p>
+        <div class="row" id="flash-actions"></div>
+      </div></div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="module">
+/* =========================================================
+   بينج بونج بإيدك — hand-tracked pong, solo + online
+   ========================================================= */
+const WIN = 7;
+const PADDLE_H = 0.17, PADDLE_W = 0.018, BALL_R = 0.023;
+const PAD_X = 0.035;
+const DIFFS = {
+  easy: { aiSpeed: 0.62, aiErr: 0.10, speed: 0.66, predict: 0.1 },
+  mid:  { aiSpeed: 1.00, aiErr: 0.055, speed: 0.80, predict: 0.35 },
+  hard: { aiSpeed: 1.55, aiErr: 0.02, speed: 0.95, predict: 0.7 },
+};
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/* ---------- state ---------- */
+const S = {
+  screen: 'home',
+  mode: 'solo',        // solo | host | guest
+  diff: 'mid',
+  running: false,
+  phase: 'serve',      // serve | play | over
+  paused: false,
+  ball: { x: .5, y: .5, vx: 0, vy: 0 },
+  padYou: .5, padThem: .5,      // rendered paddles (local view: you = left)
+  tgtYou: .5, tgtThem: .5,
+  score: { you: 0, them: 0 },
+  serveTimer: 0,
+  winner: null,
+  lastHit: 0,
+  netState: null,      // last received snapshot for guest
+  netClock: 0,
+};
+window.__pong = S;
+window.__errs = [];
+window.addEventListener('error', (e) => window.__errs.push(String(e.message) + ' @' + e.lineno));
+
+/* ---------- audio ---------- */
+let actx = null;
+function beep(freq = 520, dur = 0.05, type = 'square', gain = 0.05) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+    o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+  } catch (e) {}
+}
+let muted = false;
+
+/* ---------- toast ---------- */
+let toastT = 0;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg; el.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2200);
+}
+
+/* ---------- screens ---------- */
+function show(name) {
+  S.screen = name;
+  document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === 's-' + name));
+  if (name === 'game') resize();
+}
+
+/* =========================================================
+   HAND TRACKING
+   ========================================================= */
+const hand = {
+  ready: false, landmarker: null, video: null, stream: null,
+  lastY: null, seenAt: 0, lostAt: 0, err: null, started: false,
+};
+const camVideo = $('#cam');
+window.__hand = hand;
+
+async function startCamera() {
+  if (hand.started) return;
+  hand.started = true;
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no-getusermedia');
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false,
+    });
+    hand.stream = stream;
+    camVideo.srcObject = stream;
+    await camVideo.play().catch(() => {});
+    hand.video = camVideo;
+  } catch (e) {
+    hand.err = e && e.name ? e.name : String(e);
+    setChip('الكاميرا مش متاحة — العب باللمس أو الأسهم', 'warn');
+    console.warn('camera failed', e);
+    return;
+  }
+  // load the hand model from CDN (works on https hosts)
+  try {
+    const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const fileset = await vision.FilesetResolver.forVisionTasks(
+      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const opts = (delegate) => ({
+      baseOptions: {
+        modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+        delegate,
+      },
+      runningMode: 'VIDEO', numHands: 1,
+      minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4,
+    });
+    const forceCpu = /(?:^|[?&])cpu=1/.test(location.search);
+    try {
+      hand.landmarker = await vision.HandLandmarker.createFromOptions(fileset, opts(forceCpu ? 'CPU' : 'GPU'));
+    } catch (e) {
+      console.warn('GPU delegate failed, CPU fallback', e);
+      hand.landmarker = await vision.HandLandmarker.createFromOptions(fileset, opts('CPU'));
+    }
+    hand.ready = true;
+    setChip('حرّك إيدك قدام الكاميرا', 'warn');
+  } catch (e) {
+    hand.err = 'model';
+    console.warn('hand model failed', e);
+    setChip('تتبع اليد مش محمّل — العب باللمس', 'warn');
+  }
+}
+
+function setChip(text, kind) {
+  const el = $('#chip');
+  el.textContent = text;
+  el.className = kind || '';
+}
+
+function detectHand(now) {
+  if (!hand.ready || !hand.landmarker || !hand.video || hand.video.readyState < 2) return;
+  if (hand.video.currentTime === hand.lastVideoTime) return;
+  hand.lastVideoTime = hand.video.currentTime;
+  let res;
+  try { res = hand.landmarker.detectForVideo(hand.video, now); } catch (e) { return; }
+  const lm = res && res.landmarks && res.landmarks[0];
+  if (lm && lm.length >= 21) {
+    const palm = (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5;
+    const cx = (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5;
+    hand.rawY = palm; hand.rawX = cx;
+    hand.lastY = hand.lastY == null ? palm : lerp(hand.lastY, palm, 0.45);
+    hand.seenAt = performance.now();
+    // camera preview dot (mirrored x because the video is flipped with CSS)
+    const d = $('#camdot');
+    d.style.left = ((1 - cx) * 100) + '%';
+    d.style.top = (palm * 100) + '%';
+    d.style.background = 'var(--good)';
+  } else if (performance.now() - hand.seenAt > 350) {
+    $('#camdot').style.background = 'var(--bad)';
+  }
+}
+
+/* map a camera y (0..1) to a paddle centre, with a bit of gain so you don't need to fill the frame */
+function handToPaddle(y) {
+  return clamp((y - 0.5) * 1.55 + 0.5, 0.06, 0.94);
+}
+
+/* =========================================================
+   INPUT (touch / mouse / keyboard)
+   ========================================================= */
+const board = $('#board');
+let pointerY = null;
+function boardY(ev) {
+  const r = board.getBoundingClientRect();
+  return clamp((ev.clientY - r.top) / r.height, 0.05, 0.95);
+}
+board.addEventListener('pointerdown', (e) => { pointerY = boardY(e); board.setPointerCapture?.(e.pointerId); });
+board.addEventListener('pointermove', (e) => { if (pointerY != null) pointerY = boardY(e); });
+board.addEventListener('pointerup', () => { pointerY = null; });
+board.addEventListener('pointercancel', () => { pointerY = null; });
+const keys = new Set();
+addEventListener('keydown', (e) => {
+  keys.add(e.key);
+  if (['ArrowUp', 'ArrowDown', 'w', 's', 'W', 'S'].includes(e.key)) e.preventDefault();
+});
+addEventListener('keyup', (e) => keys.delete(e.key));
+
+/* =========================================================
+   NETWORKING (WebRTC data channel over PeerJS signalling)
+   ========================================================= */
+const net = { peer: null, conn: null, connected: false, role: null, room: null, sendT: 0 };
+window.__net = net;
+
+const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function makeCode(n = 5) { let s = ''; for (let i = 0; i < n; i++) s += ALPHA[(Math.random() * ALPHA.length) | 0]; return s; }
+const peerId = (code) => 'pongx-' + code.toLowerCase();
+
+function newPeer(id) {
+  const P = window.Peer;
+  if (!P) throw new Error('peerjs-not-loaded');
+  return id ? new P(id, { debug: 1 }) : new P({ debug: 1 });
+}
+
+function netSend(msg) {
+  if (net.conn && net.conn.open) { try { net.conn.send(msg); } catch (e) {} }
+}
+
+function hostRoom() {
+  const code = makeCode();
+  net.role = 'host'; net.room = code;
+  $('#room-code').textContent = code;
+  $('#host-box').style.display = 'block';
+  onlineStatus('بنجهز الغرفة…', '');
+  let peer;
+  try { peer = newPeer(peerId(code)); } catch (e) { onlineStatus('سيرفر الاتصال مش محمّل — اتأكد من النت وحدّث الصفحة', 'bad'); return; }
+  net.peer = peer;
+  peer.on('open', () => onlineStatus('مستني صاحبك يدخل بالكود…', 'warn'));
+  peer.on('error', (e) => {
+    if (e.type === 'unavailable-id') { onlineStatus('الكود محجوز، بنجرب تاني…', 'warn'); peer.destroy(); setTimeout(hostRoom, 300); }
+    else if (e.type === 'peer-unavailable') { /* ignore */ }
+    else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') onlineStatus('سيرفر الاتصال مش راد، جرب تاني', 'bad');
+    else onlineStatus('خطأ في الاتصال: ' + e.type, 'bad');
+  });
+  peer.on('connection', (conn) => {
+    net.conn = conn;
+    wireConn();
+  });
+}
+
+function joinRoom(code) {
+  code = (code || '').trim().toUpperCase();
+  if (code.length < 4) { onlineStatus('اكتب الكود كامل', 'bad'); return; }
+  net.role = 'guest'; net.room = code;
+  onlineStatus('بندور على الغرفة…', 'warn');
+  let peer;
+  try { peer = newPeer(); } catch (e) { onlineStatus('سيرفر الاتصال مش محمّل — اتأكد من النت وحدّث الصفحة', 'bad'); return; }
+  net.peer = peer;
+  peer.on('open', () => {
+    const conn = peer.connect(peerId(code), { reliable: true });
+    net.conn = conn;
+    wireConn();
+  });
+  peer.on('error', (e) => {
+    if (e.type === 'peer-unavailable') onlineStatus('مفيش غرفة بالكود ده — اتأكد منه', 'bad');
+    else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') onlineStatus('سيرفر الاتصال مش راد، جرب تاني', 'bad');
+    else onlineStatus('خطأ: ' + e.type, 'bad');
+  });
+}
+
+function wireConn() {
+  const conn = net.conn;
+  conn.on('open', () => {
+    net.connected = true;
+    onlineStatus('اتصلنا ✓ بنبدأ', 'ok');
+    beep(880, .08, 'sine', .06);
+    if (net.role === 'host') {
+      resetMatch();
+      netSend({ t: 'start', diff: S.diff });
+      startGame();
+    }
+  });
+  conn.on('data', (d) => onNet(d));
+  conn.on('close', () => {
+    net.connected = false;
+    if (S.screen === 'game' && S.mode !== 'solo') { S.running = false; flash('الاتصال قطع 😕', 'صاحبك خرج أو الشبكة وقعت', [{ label: 'الرئيسية', cls: 'primary', fn: () => { cleanupNet(); show('home'); } }]); }
+  });
+  conn.on('error', () => {});
+}
+
+function onNet(d) {
+  if (!d || !d.t) return;
+  if (d.t === 'p') {            // guest paddle (host side)
+    if (net.role === 'host') S.tgtThemRemote = clamp(d.y, 0, 1);
+  } else if (d.t === 's') {     // state snapshot (guest side)
+    if (net.role !== 'guest') return;
+    S.netState = d; S.netClock = performance.now();
+    S.ball.x = d.b[0]; S.ball.y = d.b[1]; S.ball.vx = d.b[2]; S.ball.vy = d.b[3];
+    S.padThem = d.p[0];                          // guest sees the host's paddle on the right (mirrored)
+    S.score.them = d.s[0]; S.score.you = d.s[1];
+    S.phase = d.ph;
+    if (d.ph === 'over' && !S.winner) { S.winner = d.w === 'host' ? 'them' : 'you'; endGame(); }
+  } else if (d.t === 'start') {
+    if (net.role === 'guest') { resetMatch(); startGame(); }
+  } else if (d.t === 'again') {
+    if (net.role === 'guest') { resetMatch(); startGame(); }
+  } else if (d.t === 'bye') {
+    if (S.screen === 'game') { S.running = false; flash('صاحبك خرج', 'نقدر نبدأ من الأول', [{ label: 'الرئيسية', cls: 'primary', fn: () => { cleanupNet(); show('home'); } }]); }
+  }
+}
+
+function cleanupNet() {
+  try { if (net.conn) { netSend({ t: 'bye' }); net.conn.close(); } } catch (e) {}
+  try { if (net.peer) net.peer.destroy(); } catch (e) {}
+  net.peer = null; net.conn = null; net.connected = false; net.role = null;
+  $('#host-box').style.display = 'none';
+  onlineStatus('', '');
+}
+
+/* =========================================================
+   GAME
+   ========================================================= */
+function onlineStatus(t, kind) { const el = $('#online-status'); el.textContent = t || ''; el.className = 'status ' + (kind || ''); }
+
+function resetMatch() {
+  S.ball = { x: .5, y: .5, vx: 0, vy: 0 };
+  S.score = { you: 0, them: 0 };
+  S.padYou = S.padThem = S.tgtYou = S.tgtThem = .5;
+  S.tgtThemRemote = .5;
+  S.phase = 'serve'; S.serveTimer = 0.9; S.winner = null; S.paused = false;
+  S.lastHit = 0;
+  serveBall(Math.random() < 0.5);
+  updateScore();
+}
+
+function startGame() {
+  S.mode = net.role === 'host' ? 'host' : net.role === 'guest' ? 'guest' : 'solo';
+  S.running = true; S.paused = false;
+  $('#side-them').textContent = S.mode === 'solo' ? 'الكمبيوتر' : 'صاحبك';
+  $('#side-you').textContent = 'انت';
+  show('game');
+  hideFlash();
+  if (!hand.started && !/(?:^|[?&])nocam=1/.test(location.search)) startCamera();
+  else if (!hand.started) setChip('العب باللمس أو الأسهم', 'warn');
+  if (S.mode === 'solo') resetMatch();
+  last = performance.now();
+}
+
+function updateScore() {
+  $('#score').innerHTML = `<span class="you">${S.score.you}</span> <span style="opacity:.4">:</span> <span class="them">${S.score.them}</span>`;
+}
+
+function serveBall(towardYou) {
+  const a = (Math.random() * 0.6 - 0.3);
+  const sp = DIFFS[S.diff].speed * (S.mode === 'solo' ? 1 : 1);
+  S.ball.x = .5; S.ball.y = .35 + Math.random() * .3;
+  S.ball.vx = (towardYou ? -1 : 1) * sp;
+  S.ball.vy = a * sp;
+  S.phase = 'serve';
+}
+
+function stepPhysics(dt) {
+  const D = DIFFS[S.diff];
+
+  // ---- your paddle target
+  let ty = S.tgtYou;
+  if (hand.lastY != null && performance.now() - hand.seenAt < 500) ty = handToPaddle(hand.lastY);
+  else if (pointerY != null) ty = pointerY;
+  else {
+    const up = keys.has('ArrowUp') || keys.has('w') || keys.has('W');
+    const dn = keys.has('ArrowDown') || keys.has('s') || keys.has('S');
+    if (up || dn) ty = clamp(S.padYou + (dn ? 1 : 0) * 1.6 * dt - (up ? 1.6 * dt : 0), 0.05, 0.95);
+  }
+  S.padYou = lerp(S.padYou, clamp(ty, 0.03, 0.97), Math.min(1, dt * 16));
+
+  // ---- opponent
+  if (S.mode === 'solo') {
+    let aim = S.ball.y;
+    if (S.phase === 'serve') aim = 0.5;
+    else {
+      // simple prediction of where the ball will be on our side
+      const dist = (1 - S.ball.x);
+      const tHit = S.ball.vx > 0 ? dist / Math.max(0.05, Math.abs(S.ball.vx)) : 0.6;
+      let py = S.ball.y + S.ball.vy * tHit * D.predict;
+      // fold within 0..1
+      const span = 1;
+      let m = ((py % (2 * span)) + 2 * span) % (2 * span);
+      if (m > span) m = 2 * span - m;
+      aim = lerp(S.ball.y, m, D.predict) + (Math.random() - .5) * 0.0;
+    }
+    const err = (S.ball.x < .5 && S.phase === 'play') ? 0 : (Math.sin(performance.now() / 900) * D.aiErr * 0.5);
+    const want = clamp(aim + err, 0.04, 0.96);
+    const maxStep = D.aiSpeed * dt;
+    S.padThem = S.padThem + clamp(want - S.padThem, -maxStep, maxStep);
+  } else if (S.mode === 'host') {
+    S.padThem = lerp(S.padThem, clamp(S.tgtThemRemote, 0.03, 0.97), Math.min(1, dt * 16));
+  }
+
+  // ---- ball
+  if (S.phase === 'serve') {
+    S.serveTimer -= dt;
+    if (S.serveTimer <= 0) S.phase = 'play';
+    return;
+  }
+  if (S.phase !== 'play') return;
+
+  const b = S.ball;
+  b.x += b.vx * dt; b.y += b.vy * dt;
+
+  if (b.y < BALL_R) { b.y = BALL_R; b.vy = Math.abs(b.vy); beep(300, .03, 'triangle', .03); }
+  if (b.y > 1 - BALL_R) { b.y = 1 - BALL_R; b.vy = -Math.abs(b.vy); beep(300, .03, 'triangle', .03); }
+
+  // left paddle (you)
+  if (b.vx < 0 && b.x - BALL_R <= PAD_X + PADDLE_W / 2 && b.x > -0.02) {
+    if (Math.abs(b.y - S.padYou) < PADDLE_H / 2 + BALL_R) {
+      b.x = PAD_X + PADDLE_W / 2 + BALL_R;
+      const off = (b.y - S.padYou) / (PADDLE_H / 2);
+      b.vx = Math.abs(b.vx) * 1.045;
+      b.vy = clamp(b.vy * 0.6 + off * 0.55, -1.15, 1.15);
+      b.vx = Math.min(b.vx, 1.6);
+      beep(620 + off * 90, .04, 'square', .05);
+    }
+  }
+  // right paddle (opponent)
+  if (b.vx > 0 && b.x + BALL_R >= 1 - PAD_X - PADDLE_W / 2 && b.x < 1.02) {
+    if (Math.abs(b.y - S.padThem) < PADDLE_H / 2 + BALL_R) {
+      b.x = 1 - PAD_X - PADDLE_W / 2 - BALL_R;
+      const off = (b.y - S.padThem) / (PADDLE_H / 2);
+      b.vx = -Math.abs(b.vx) * 1.045;
+      b.vy = clamp(b.vy * 0.6 + off * 0.55, -1.15, 1.15);
+      b.vx = Math.max(b.vx, -1.6);
+      beep(620 + off * 90, .04, 'square', .05);
+    }
+  }
+
+  // points
+  if (b.x < -BALL_R - 0.03) { point('them'); }
+  else if (b.x > 1 + BALL_R + 0.03) { point('you'); }
+}
+
+function point(who) {
+  S.score[who] += 1;
+  updateScore();
+  beep(who === 'you' ? 780 : 220, .12, 'sine', .07);
+  if (S.score[who] >= WIN) {
+    S.phase = 'over';
+    S.winner = who;
+    if (S.mode === 'host') netSend({ t: 's', b: [S.ball.x, S.ball.y, 0, 0], p: [S.padThem, S.padYou], s: [S.score.you, S.score.them], ph: 'over', w: who === 'you' ? 'host' : 'guest' });
+    setTimeout(endGame, 350);
+    return;
+  }
+  S.phase = 'serve';
+  S.serveTimer = 0.85;
+  serveBall(who === 'them'); // serve toward the player who just lost
+}
+
+function endGame() {
+  S.running = false;
+  const won = S.winner === 'you';
+  const acts = [];
+  acts.push({ label: 'العب تاني', cls: 'primary', fn: () => {
+    if (S.mode === 'solo') { resetMatch(); startGame(); }
+    else if (S.mode === 'host') { resetMatch(); netSend({ t: 'again' }); startGame(); }
+    else { resetMatch(); hideFlash(); S.running = true; last = performance.now(); }
+  } });
+  acts.push({ label: 'الرئيسية', cls: 'ghost', fn: () => { S.running = false; cleanupNet(); show('home'); } });
+  flash(won ? 'كسبت! 🎉' : 'خسرت 😅', `${S.score.you} - ${S.score.them}`, acts, won ? '🏆' : '😅');
+}
+
+/* ---------- flash overlay ---------- */
+function flash(title, sub, actions, emoji) {
+  $('#flash-title').textContent = title;
+  $('#flash-sub').textContent = sub || '';
+  $('#flash-emoji').textContent = emoji || '🏓';
+  const box = $('#flash-actions');
+  box.innerHTML = '';
+  (actions || []).forEach((a) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = a.label; b.className = a.cls || '';
+    b.addEventListener('click', a.fn);
+    box.appendChild(b);
+  });
+  $('#flash').classList.add('on');
+}
+function hideFlash() { $('#flash').classList.remove('on'); }
+
+/* ---------- render ---------- */
+let W = 0, H = 0, DPR = 1;
+const ctx = board.getContext('2d');
+function resize() {
+  const r = board.getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = Math.max(200, r.width); H = Math.max(160, r.height);
+  board.width = Math.round(W * DPR); board.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener('resize', resize);
+
+function draw() {
+  if (!W) resize();
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0d1526'); g.addColorStop(1, '#070a12');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // centre line
+  ctx.save();
+  ctx.strokeStyle = 'rgba(148,163,184,.20)'; ctx.lineWidth = 2; ctx.setLineDash([9, 12]);
+  ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke();
+  ctx.restore();
+
+  const padH = PADDLE_H * H, padW = Math.max(7, PADDLE_W * W);
+  const youY = S.padYou * H, themY = S.padThem * H;
+
+  // paddles
+  roundRect(PAD_X * W - padW / 2, youY - padH / 2, padW, padH, padW / 2, '#22d3ee', 'rgba(34,211,238,.55)');
+  roundRect((1 - PAD_X) * W - padW / 2, themY - padH / 2, padW, padH, padW / 2, '#a78bfa', 'rgba(167,139,250,.55)');
+
+  // ball
+  const r = Math.max(5, BALL_R * H);
+  const bx = S.ball.x * W, by = S.ball.y * H;
+  ctx.save();
+  ctx.shadowColor = 'rgba(255,255,255,.9)'; ctx.shadowBlur = 18;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  if (S.phase === 'serve') {
+    ctx.save();
+    ctx.globalAlpha = 0.5 + 0.5 * Math.sin(performance.now() / 220);
+    ctx.fillStyle = '#93a0c0'; ctx.font = '600 ' + Math.max(12, Math.min(20, W * 0.035)) + 'px "Segoe UI",Tahoma,sans-serif';
+    ctx.textAlign = 'center'; ctx.direction = 'rtl';
+    ctx.fillText('استعد…', W / 2, H * 0.18);
+    ctx.restore();
+  }
+}
+
+function roundRect(x, y, w, h, r, fill, glow) {
+  ctx.save();
+  ctx.shadowColor = glow; ctx.shadowBlur = 22;
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+/* ---------- main loop ---------- */
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000 || 0);
+  last = now;
+  if (S.screen !== 'game') return;
+
+  detectHand(now);
+
+  // tracking chip
+  if (hand.ready) {
+    const fresh = hand.lastY != null && now - hand.seenAt < 400;
+    if (fresh) setChip('الإيد متتبعة ✓', 'ok');
+    else setChip('قرّب إيدك للكاميرا', 'warn');
+  }
+
+  if (S.running && !S.paused) {
+    if (S.mode === 'guest') {
+      // send our paddle, smooth toward the last received state
+      if (now - net.sendT > 33) {
+        net.sendT = now;
+        let ty = S.tgtYou;
+        if (hand.lastY != null && now - hand.seenAt < 500) ty = handToPaddle(hand.lastY);
+        else if (pointerY != null) ty = pointerY;
+        netSend({ t: 'p', y: ty });
+        S.padYou = lerp(S.padYou, ty, 0.35);
+      }
+      // extrapolate the ball a little between packets
+      const lag = Math.min(0.12, (now - S.netClock) / 1000);
+      if (S.phase === 'play') { S.ball.x += S.ball.vx * lag; S.ball.y += S.ball.vy * lag; }
+    } else {
+      stepPhysics(dt);
+      if (S.mode === 'host' && now - net.sendT > 33) {
+        net.sendT = now;
+        netSend({ t: 's', b: [S.ball.x, S.ball.y, S.ball.vx, S.ball.vy], p: [S.padThem, S.padYou], s: [S.score.you, S.score.them], ph: S.phase });
+      }
+    }
+    updateScore();
+  }
+  draw();
+}
+requestAnimationFrame(frame);
+
+/* =========================================================
+   WIRING
+   ========================================================= */
+$('#diff').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-diff]'); if (!b) return;
+  S.diff = b.dataset.diff;
+  [...$('#diff').children].forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  beep(520, .03, 'sine', .03);
+});
+
+$('#btn-solo').addEventListener('click', () => { net.role = null; resetMatch(); startGame(); });
+$('#btn-online').addEventListener('click', () => { show('online'); });
+$('#btn-back').addEventListener('click', () => { cleanupNet(); show('home'); });
+$('#btn-host').addEventListener('click', () => { cleanupNet(); hostRoom(); });
+$('#btn-join').addEventListener('click', () => joinRoom($('#join-code').value));
+$('#join-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom($('#join-code').value); });
+$('#join-code').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+$('#btn-copy').addEventListener('click', async () => {
+  const code = net.room || '';
+  try { await navigator.clipboard.writeText(code); toast('اتنسخ ✓'); }
+  catch (e) { toast('الكود: ' + code); }
+});
+$('#btn-share').addEventListener('click', async () => {
+  const url = location.href.split('?')[0] + '?room=' + (net.room || '');
+  try { await navigator.share({ title: 'بينج بونج بإيدك', text: 'ادخل الغرفة بالكود ' + (net.room || ''), url }); }
+  catch (e) { try { await navigator.clipboard.writeText(url); toast('اتنسخ اللينك ✓'); } catch (e2) { toast(url); } }
+});
+$('#pause').addEventListener('click', () => {
+  if (S.screen !== 'game') return;
+  S.paused = !S.paused;
+  if (S.paused) flash('وقفة', 'اضغط كمّل لما تكون جاهز', [{ label: 'كمّل', cls: 'primary', fn: () => { S.paused = false; hideFlash(); } }, { label: 'الرئيسية', cls: 'ghost', fn: () => { S.paused = false; S.running = false; cleanupNet(); show('home'); } }], '⏸');
+  else hideFlash();
+});
+
+/* deep link: ?room=CODE jumps straight to join */
+addEventListener('load', () => {
+  const p = new URLSearchParams(location.search);
+  const room = (p.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (room) {
+    show('online');
+    $('#join-code').value = room;
+    onlineStatus('بندخل الغرفة…', 'warn');
+    setTimeout(() => joinRoom(room), 250);
+  }
+});
+resize();
+</script>
+</body>
+</html>
